@@ -1,16 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../models/user_model.dart';
-import '../services/database_service.dart';
-import '../widgets/app_card.dart';
-import '../widgets/app_buttons.dart';
-import '../widgets/small_case_card.dart';
-import 'app_shell.dart';
-import 'dart:convert';
-
 import '../models/case_model.dart';
+import '../services/database_service.dart';
 import '../services/case_service.dart';
+import '../widgets/app_buttons.dart';
+import 'app_shell.dart';
 import 'problem_analysis_screen.dart';
 import 'information_identification_screen.dart';
 import 'input_output_rules_screen.dart';
@@ -21,34 +19,22 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   // ============================================================
-  // MENGAMBIL USER
+  // DATABASE
   // ============================================================
 
   Future<UserModel?> getUser() async {
     return await DatabaseService.instance.getUser();
   }
 
-  // ============================================================
-  // MENGAMBIL PROGRESS USER
-  // ============================================================
-
   Future<Map<String, dynamic>> getProgress(int userId) async {
-    return await DatabaseService.instance.getCurrentProgress(
-      userId,
-    );
+    return await DatabaseService.instance.getCurrentProgress(userId);
   }
-
-  // ============================================================
-  // MENGAMBIL JUMLAH CASE SELESAI
-  // ============================================================
 
   Future<int> getCompletedCases(int userId) async {
-    return await DatabaseService.instance.getCompletedCaseCount(
-      userId,
-    );
+    return await DatabaseService.instance.getCompletedCaseCount(userId);
   }
 
-    Future<Map<String, Map<String, dynamic>>> getCasesProgress(
+  Future<Map<String, Map<String, dynamic>>> getCasesProgress(
     int userId,
   ) async {
     final progressMap = <String, Map<String, dynamic>>{};
@@ -69,7 +55,11 @@ class HomeScreen extends StatelessWidget {
     return progressMap;
   }
 
-    Future<CaseModel> _loadCase(String caseId) {
+  // ============================================================
+  // MEMUAT DATA CASE
+  // ============================================================
+
+  Future<CaseModel> _loadCase(String caseId) {
     switch (caseId) {
       case '01':
         return CaseService.loadCase01();
@@ -96,7 +86,11 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
-    Future<void> _continueLearning({
+  // ============================================================
+  // MELANJUTKAN PEMBELAJARAN
+  // ============================================================
+
+  Future<void> _continueLearning({
     required BuildContext context,
     required int userId,
     required String caseId,
@@ -193,10 +187,10 @@ class HomeScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // NAMA CASE
+  // INFORMASI CASE
   // ============================================================
 
-    String getCaseName(String caseId) {
+  String getCaseName(String caseId) {
     switch (caseId) {
       case '01':
         return 'Penataan Taman Sekolah';
@@ -216,10 +210,6 @@ class HomeScreen extends StatelessWidget {
         return 'Case $caseId';
     }
   }
-
-  // ============================================================
-  // DESKRIPSI CASE
-  // ============================================================
 
   String getCaseDescription(String caseId) {
     switch (caseId) {
@@ -242,37 +232,181 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
+  // ============================================================
+  // JUDUL BAGIAN
+  // ============================================================
+
+  Widget _sectionTitle(String title, {VoidCallback? onSeeAll}) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 23,
+          decoration: BoxDecoration(
+            color: blue,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: textDark,
+            ),
+          ),
+        ),
+        if (onSeeAll != null)
+          TextButton(
+            onPressed: onSeeAll,
+            style: TextButton.styleFrom(
+              foregroundColor: blue,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Row(
+              children: [
+                Text(
+                  'Lihat semua',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: 3),
+                Icon(Icons.chevron_right_rounded, size: 17),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // KARTU CASE DI HOME
+  // ============================================================
+
+  Widget _buildExploreCaseCard({
+    required String number,
+    required String title,
+    required String description,
+    required String status,
+    required Color color,
+    required IconData icon,
+  }) {
+    final bool locked = status == 'Locked';
+    final bool completed = status == 'Completed';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: const Color(0xFFE8EDF5),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: 0.045),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 45,
+            height: 45,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Center(
+              child: completed
+                  ? Icon(icon, color: color, size: 23)
+                  : Text(
+                      number,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: locked ? textGrey : textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: textGrey,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            locked ? Icons.lock_outline_rounded : icon,
+            color: color,
+            size: 20,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<UserModel?>(
       future: getUser(),
-
       builder: (context, userSnapshot) {
-        // ========================================================
-        // LOADING USER
-        // ========================================================
-
-        if (userSnapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (userSnapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(
-              color: blue,
-            ),
+            child: CircularProgressIndicator(color: blue),
           );
         }
 
-        // ========================================================
-        // USER TIDAK DITEMUKAN
-        // ========================================================
-
-        if (!userSnapshot.hasData ||
-            userSnapshot.data == null) {
+        if (!userSnapshot.hasData || userSnapshot.data == null) {
           return const Center(
             child: Text(
               'Data pengguna belum tersedia.',
-              style: TextStyle(
-                color: textGrey,
-              ),
+              style: TextStyle(color: textGrey),
             ),
           );
         }
@@ -280,471 +414,528 @@ class HomeScreen extends StatelessWidget {
         final user = userSnapshot.data!;
         final userId = user.id!;
 
-        // ========================================================
-        // AMBIL PROGRESS DAN JUMLAH CASE SELESAI
-        // ========================================================
-
         return FutureBuilder<List<dynamic>>(
           future: Future.wait([
             getProgress(userId),
             getCompletedCases(userId),
             getCasesProgress(userId),
           ]),
-
           builder: (context, dataSnapshot) {
-            // ====================================================
-            // LOADING DATA
-            // ====================================================
-
-            if (dataSnapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (dataSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(
-                child: CircularProgressIndicator(
-                  color: blue,
-                ),
+                child: CircularProgressIndicator(color: blue),
               );
             }
 
-            // ====================================================
-            // ERROR / DATA TIDAK ADA
-            // ====================================================
+            if (dataSnapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Gagal memuat progress: ${dataSnapshot.error}',
+                  style: const TextStyle(color: textGrey),
+                  textAlign: TextAlign.center,
+                ),
+              );
+            }
 
             if (!dataSnapshot.hasData) {
               return const Center(
                 child: Text(
                   'Data progress belum tersedia.',
-                  style: TextStyle(
-                    color: textGrey,
-                  ),
+                  style: TextStyle(color: textGrey),
                 ),
               );
             }
 
-            // ====================================================
-            // DATA DARI SQLITE
-            // ====================================================
-
+            // DATA DATABASE
             final progressData =
-                dataSnapshot.data![0]
-                    as Map<String, dynamic>?;
+                dataSnapshot.data![0] as Map<String, dynamic>?;
 
             final completedCases = dataSnapshot.data![1] as int;
+
             final casesProgress =
-              dataSnapshot.data![2] as Map<String, Map<String, dynamic>>;
-              final case01Progress = casesProgress['01'];
-              final case02Progress = casesProgress['02'];
-              final case03Progress = casesProgress['03'];
+                dataSnapshot.data![2]
+                    as Map<String, Map<String, dynamic>>;
 
-              final bool case01Completed =
-                  case01Progress?['status'] == 'Completed';
+            final case01Progress = casesProgress['01'];
+            final case02Progress = casesProgress['02'];
+            final case03Progress = casesProgress['03'];
 
-              final bool case02Completed =
-                  case02Progress?['status'] == 'Completed';
+            final bool case01Completed =
+                case01Progress?['status'].toString().toUpperCase() ==
+                    'COMPLETED';
 
-              final bool case03Completed =
-                  case03Progress?['status'] == 'Completed';
+            final bool case02Completed =
+                case02Progress?['status'].toString().toUpperCase() ==
+                    'COMPLETED';
 
-            // ====================================================
-            // DEFAULT PROGRESS
-            // ====================================================
+            final bool case03Completed =
+                case03Progress?['status'].toString().toUpperCase() ==
+                    'COMPLETED';
 
+            // PROGRESS AKTIF
             final String currentCase =
                 progressData?['id_case']?.toString() ?? '01';
 
             final String status =
-                progressData?['status']?.toString() ??
-                    'Available';
+                progressData?['status']?.toString() ?? 'Available';
 
-            final int currentStep =
-                int.tryParse(
-                      progressData?['current_step']
-                              ?.toString() ??
-                          '1',
-                    ) ??
-                    1;
-
-            // ====================================================
-            // TOTAL CASE
-            // ====================================================
+            final int currentStep = int.tryParse(
+                  progressData?['current_step']?.toString() ?? '1',
+                ) ??
+                1;
 
             const int totalCases = 10;
 
             final double progress =
-                (completedCases / totalCases)
-                    .clamp(0.0, 1.0);
+                (completedCases / totalCases).clamp(0.0, 1.0);
 
-            // ====================================================
-            // HOME
-            // ====================================================
+            // WARNA STATUS CASE
+            final bool currentCompleted =
+                status.toUpperCase() == 'COMPLETED';
 
             return Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/backgroundnav.png',
-              fit: BoxFit.cover,
-            ),
-          ),
-          Positioned.fill(
-            child: Container(
-              color: Colors.white.withValues(alpha: 0.18),
-            ),
-          ),
-          SafeArea(
-            child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  20,
-                  18,
-                  20,
-                  24,
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/backgroundnav.png',
+                    fit: BoxFit.cover,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
-                  children: [
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+                SafeArea(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ==========================================
+                        // HEADER
+                        // ==========================================
 
-                    // ==================================================
-                    // SAPAAN
-                    // ==================================================
-
-                    Text(
-                      'Hi, ${user.name}',
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                        color: textDark,
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    const Text(
-                      'Lanjutkan belajar algoritma hari ini.',
-                      style: TextStyle(
-                        color: textGrey,
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // ==================================================
-                    // PROGRESS BELAJAR
-                    // ==================================================
-
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-
-                          Row(
-                            children: [
-
-                              Container(
-                                padding:
-                                    const EdgeInsets.all(10),
-                                decoration:
-                                    BoxDecoration(
-                                  color: blue.withValues(
-                                    alpha: .10,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Hi, ${user.name}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w900,
+                                      color: navy,
+                                    ),
                                   ),
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                    12,
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    'Siap mengasah logika hari ini?',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: textGrey,
+                                    ),
                                   ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              width: 49,
+                              height: 49,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFFE4ECFA),
                                 ),
-                                child: const Icon(
-                                  Icons.trending_up,
-                                  color: navy
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: blue.withValues(alpha: 0.10),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.extension_rounded,
+                                color: blue,
+                                size: 27,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 22),
+
+                        // ==========================================
+                        // PROGRESS BELAJAR
+                        // ==========================================
+
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(21),
+                            border: Border.all(
+                              color: const Color(0xFFE8EDF5),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: navy.withValues(alpha: 0.06),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 43,
+                                    height: 43,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEAF2FF),
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    child: const Icon(
+                                      Icons.trending_up_rounded,
+                                      color: blue,
+                                      size: 25,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Progress Belajar',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: textDark,
+                                          ),
+                                        ),
+                                        SizedBox(height: 3),
+                                        Text(
+                                          'Perjalanan belajarmu',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: textGrey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    '${(progress * 100).round()}%',
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w900,
+                                      color: blue,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 19),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 9,
+                                  backgroundColor: const Color(0xFFE9EDF4),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                    blue,
+                                  ),
                                 ),
                               ),
-
-                              const SizedBox(width: 12),
-
-                              const Expanded(
-                                child: Text(
-                                  'Progress Belajar',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight:
-                                        FontWeight.w600,
-                                    color: textDark,
+                              const SizedBox(height: 11),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.emoji_events_rounded,
+                                    color: Color(0xFFE5A323),
+                                    size: 17,
                                   ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '$completedCases dari $totalCases case selesai',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: textGrey,
+                                      ),
+                                    ),
+                                  ),
+                                  const Text(
+                                    'Terus semangat!',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: navy,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 25),
+
+                        // ==========================================
+                        // LANJUTKAN BELAJAR
+                        // ==========================================
+
+                        _sectionTitle('Lanjutkan Belajar'),
+
+                        const SizedBox(height: 12),
+
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(17),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(21),
+                            border: Border.all(
+                              color: const Color(0xFFE5ECF6),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: navy.withValues(alpha: 0.07),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEAF2FF),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      'CASE $currentCase',
+                                      style: const TextStyle(
+                                        color: blue,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    'Step $currentStep dari 5',
+                                    style: const TextStyle(
+                                      color: textGrey,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 15),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 57,
+                                    height: 57,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF438DF4),
+                                          Color(0xFF2364CC),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(17),
+                                    ),
+                                    child: const Icon(
+                                      Icons.psychology_alt_rounded,
+                                      color: Colors.white,
+                                      size: 31,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 13),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          getCaseName(currentCase),
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w900,
+                                            color: textDark,
+                                            height: 1.25,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          getCaseDescription(currentCase),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: textGrey,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 13),
+                              Row(
+                                children: [
+                                  Icon(
+                                    currentCompleted
+                                        ? Icons.check_circle_rounded
+                                        : Icons.play_circle_outline_rounded,
+                                    size: 15,
+                                    color: currentCompleted ? success : blue,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Status: $status',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: currentCompleted ? success : blue,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 15),
+                              SizedBox(
+                                width: double.infinity,
+                                child: PrimaryButton(
+                                  text: 'Lanjutkan Belajar',
+                                  icon: Icons.arrow_forward_rounded,
+                                  onPressed: () {
+                                    _continueLearning(
+                                      context: context,
+                                      userId: userId,
+                                      caseId: currentCase,
+                                      currentStep: currentStep,
+                                    );
+                                  },
                                 ),
                               ),
                             ],
                           ),
+                        ),
 
-                          const SizedBox(height: 18),
+                        const SizedBox(height: 25),
 
-                          ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(10),
-                            child:
-                                LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 8,
-                              backgroundColor:
-                                  const Color(
-                                0xFFE9EDF3,
+                        // ==========================================
+                        // JELAJAHI CASE
+                        // ==========================================
+
+                        _sectionTitle(
+                          'Jelajahi Case',
+                          onSeeAll: () {
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const AppShell(initialIndex: 1),
                               ),
-                              valueColor:
-                                  const AlwaysStoppedAnimation<
-                                      Color>(
-                                blue,
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            '$completedCases dari $totalCases case selesai',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: textGrey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // ==================================================
-                    // LANJUTKAN BELAJAR
-                    // ==================================================
-
-                    const Text(
-                      'Lanjutkan Belajar',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: textDark,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // ==================================================
-                    // CURRENT CASE
-                    // ==================================================
-
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-
-                          Row(
-                            children: [
-
-                              const Spacer(),
-
-                              Text(
-                                'Step $currentStep of 5',
-                                style: const TextStyle(
-                                  color: textGrey,
-                                  fontSize: 12,
-                                  fontWeight:
-                                      FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          Text(
-                            'Case $currentCase',
-                            style: const TextStyle(
-                              color: blue,
-                              fontSize: 12,
-                              fontWeight:
-                                  FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(height: 4),
-
-                          Text(
-                            getCaseName(currentCase),
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight:
-                                  FontWeight.bold,
-                              color: textDark,
-                            ),
-                          ),
-
-                          const SizedBox(height: 6),
-
-                          Text(
-                            getCaseDescription(
-                              currentCase,
-                            ),
-                            style: const TextStyle(
-                              color: textGrey,
-                              height: 1.4,
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // STATUS
-                          Text(
-                            'Status: $status',
-                            style: TextStyle(
-                              color: status == 'Completed'
-                                  ? success
-                                  : blue,
-                              fontSize: 12,
-                              fontWeight:
-                                  FontWeight.w600,
-                            ),
-                          ),
-
-                          const SizedBox(height: 18),
-
-                          PrimaryButton(
-                          text: 'Lanjutkan',
-                          icon: Icons.arrow_forward,
-                          onPressed: () {
-                            _continueLearning(
-                              context: context,
-                              userId: userId,
-                              caseId: currentCase,
-                              currentStep: currentStep,
+                              (route) => route.isFirst,
                             );
                           },
                         ),
-                        ],
-                      ),
-                    ),
 
-                    const SizedBox(height: 24),
+                        const SizedBox(height: 12),
 
-                    // ==================================================
-                    // JELAJAHI CASE
-                    // ==================================================
-
-                    Row(
-                      children: [
-
-                        const Expanded(
-                          child: Text(
-                            'Jelajahi Case',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight:
-                                  FontWeight.w700,
-                              color: textDark,
-                            ),
-                          ),
+                        _buildExploreCaseCard(
+                          number: '01',
+                          title: 'Penataan Taman Sekolah',
+                          description: 'Tentukan kebutuhan penataan taman.',
+                          status: case01Completed ? 'Completed' : 'Available',
+                          color: case01Completed ? success : blue,
+                          icon: case01Completed
+                              ? Icons.check_circle_rounded
+                              : Icons.arrow_forward_rounded,
                         ),
 
-                        TextButton(
-                        onPressed: () {
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const AppShell(initialIndex: 1),
-                            ),
-                            (route) => route.isFirst,
-                          );
-                        },
-                          child: const Text(
-                            'Lihat semua',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight:
-                                  FontWeight.w700,
-                              color: textDark,
-                            ),
-                          ),
+                        const SizedBox(height: 10),
+
+                        _buildExploreCaseCard(
+                          number: '02',
+                          title: 'Menghitung Sisa Uang Jajan',
+                          description: 'Hitung sisa uang jajan.',
+                          status: case02Completed
+                              ? 'Completed'
+                              : case01Completed
+                                  ? 'Available'
+                                  : 'Locked',
+                          color: case02Completed
+                              ? success
+                              : case01Completed
+                                  ? blue
+                                  : textGrey,
+                          icon: case02Completed
+                              ? Icons.check_circle_rounded
+                              : case01Completed
+                                  ? Icons.arrow_forward_rounded
+                                  : Icons.lock_outline_rounded,
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        _buildExploreCaseCard(
+                          number: '03',
+                          title: 'Menata Buku di Rak Perpustakaan',
+                          description: 'Tentukan cara menata buku.',
+                          status: case03Completed
+                              ? 'Completed'
+                              : case02Completed
+                                  ? 'Available'
+                                  : 'Locked',
+                          color: case03Completed
+                              ? success
+                              : case02Completed
+                                  ? blue
+                                  : textGrey,
+                          icon: case03Completed
+                              ? Icons.check_circle_rounded
+                              : case02Completed
+                                  ? Icons.arrow_forward_rounded
+                                  : Icons.lock_outline_rounded,
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 6),
-
-                    // ==================================================
-                    // CASE 01
-                    // ==================================================
-
-                    SmallCaseCard(
-                    number: '01',
-                    title: 'Penataan Taman Sekolah',
-                    description: 'Tentukan kebutuhan penataan taman.',
-                    status: case01Completed ? 'Completed' : 'Available',
-                    color: case01Completed ? success : blue,
-                    icon: case01Completed
-                        ? Icons.check_circle
-                        : Icons.arrow_forward,
                   ),
-
-                    const SizedBox(height: 10),
-
-                    // ==================================================
-                    // CASE 02
-                    // ==================================================
-
-                    SmallCaseCard(
-                    number: '02',
-                    title: 'Menghitung Sisa Uang Jajan',
-                    description: 'Hitung sisa uang jajan.',
-                    status: case02Completed
-                        ? 'Completed'
-                        : case01Completed
-                            ? 'Available'
-                            : 'Locked',
-                    color: case02Completed
-                        ? success
-                        : case01Completed
-                            ? blue
-                            : textGrey,
-                    icon: case02Completed
-                        ? Icons.check_circle
-                        : case01Completed
-                            ? Icons.arrow_forward
-                            : Icons.lock_outline,
-                  ),
-
-                    const SizedBox(height: 10),
-
-                    // ==================================================
-                    // CASE 03
-                    // ==================================================
-
-                    SmallCaseCard(
-                    number: '03',
-                    title: 'Menata Buku di Rak Perpustakaan',
-                    description: 'Tentukan cara menata buku.',
-                    status: case03Completed
-                        ? 'Completed'
-                        : case02Completed
-                            ? 'Available'
-                            : 'Locked',
-                    color: case03Completed
-                        ? success
-                        : case02Completed
-                            ? blue
-                            : textGrey,
-                    icon: case03Completed
-                        ? Icons.check_circle
-                        : case02Completed
-                            ? Icons.arrow_forward
-                            : Icons.lock_outline,
-                  ),
-                  ],
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
-  },
-);
-}
+  }
 }

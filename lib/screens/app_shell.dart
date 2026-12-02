@@ -23,7 +23,7 @@ class _AppShellState extends State<AppShell> {
   static const Color primaryBlue = Color(0xFF3B82F6);
   static const Color darkBlue = Color(0xFF1E2A44);
   static const Color inactiveColor = Color(0xFF9298A5);
-  static const Color navBackground = Color(0xFFF0F1F8);
+  static const Color navBackground = Color(0xFFFFFFFF);
 
   final List<Widget> pages = const [
     HomeScreen(),
@@ -161,7 +161,7 @@ class _AppShellState extends State<AppShell> {
     return SafeArea(
       top: false,
       child: SizedBox(
-        height: 104,
+        height: 100,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Stack(
@@ -215,14 +215,15 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: currentIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: _buildBottomNavigation(),
-    );
-  }
+      return Scaffold(
+        backgroundColor: const Color(0xFFEAF2FF),
+        body: IndexedStack(
+          index: currentIndex,
+          children: pages,
+        ),
+        bottomNavigationBar: _buildBottomNavigation(),
+      );
+      }
 }
 
 // =====================================================
