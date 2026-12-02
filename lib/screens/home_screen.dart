@@ -7,6 +7,15 @@ import '../widgets/app_card.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/small_case_card.dart';
 import 'app_shell.dart';
+import 'dart:convert';
+
+import '../models/case_model.dart';
+import '../services/case_service.dart';
+import 'problem_analysis_screen.dart';
+import 'information_identification_screen.dart';
+import 'input_output_rules_screen.dart';
+import 'logic_builder_screen.dart';
+import 'run_simulation_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -23,10 +32,9 @@ class HomeScreen extends StatelessWidget {
   // MENGAMBIL PROGRESS USER
   // ============================================================
 
-  Future<Map<String, dynamic>?> getProgress(int userId) async {
-    return await DatabaseService.instance.getProgress(
-      userId: userId,
-      caseId: '01',
+  Future<Map<String, dynamic>> getProgress(int userId) async {
+    return await DatabaseService.instance.getCurrentProgress(
+      userId,
     );
   }
 
@@ -38,6 +46,129 @@ class HomeScreen extends StatelessWidget {
     return await DatabaseService.instance.getCompletedCaseCount(
       userId,
     );
+  }
+
+    Future<CaseModel> _loadCase(String caseId) {
+    switch (caseId) {
+      case '01':
+        return CaseService.loadCase01();
+      case '02':
+        return CaseService.loadCase02();
+      case '03':
+        return CaseService.loadCase03();
+      case '04':
+        return CaseService.loadCase04();
+      case '05':
+        return CaseService.loadCase05();
+      case '06':
+        return CaseService.loadCase06();
+      case '07':
+        return CaseService.loadCase07();
+      case '08':
+        return CaseService.loadCase08();
+      case '09':
+        return CaseService.loadCase09();
+      case '10':
+        return CaseService.loadCase10();
+      default:
+        throw Exception('Case $caseId tidak ditemukan.');
+    }
+  }
+
+    Future<void> _continueLearning({
+    required BuildContext context,
+    required int userId,
+    required String caseId,
+    required int currentStep,
+  }) async {
+    try {
+      final caseData = await _loadCase(caseId);
+
+      if (!context.mounted) return;
+
+      late Widget destination;
+
+      switch (currentStep) {
+        case 1:
+          destination = ProblemAnalysisScreen(
+            caseData: caseData,
+            maxReachedStep: 1,
+          );
+          break;
+
+        case 2:
+          destination = InformationIdentificationScreen(
+            caseData: caseData,
+            maxReachedStep: 2,
+          );
+          break;
+
+        case 3:
+          destination = InputOutputRulesScreen(
+            caseData: caseData,
+            maxReachedStep: 3,
+          );
+          break;
+
+        case 4:
+          destination = LogicBuilderScreen(
+            caseData: caseData,
+            maxReachedStep: 4,
+          );
+          break;
+
+        case 5:
+          final savedAlgorithm =
+              await DatabaseService.instance.getAlgorithm(
+            userId: userId,
+            caseId: caseId,
+          );
+
+          if (!context.mounted) return;
+
+          if (savedAlgorithm == null || savedAlgorithm.isEmpty) {
+            destination = LogicBuilderScreen(
+              caseData: caseData,
+              maxReachedStep: 5,
+            );
+          } else {
+            final decoded = jsonDecode(savedAlgorithm);
+
+            if (decoded is! List) {
+              throw const FormatException(
+                'Format algoritma tersimpan tidak valid.',
+              );
+            }
+
+            destination = RunSimulationScreen(
+              caseData: caseData,
+              userLogic: List<String>.from(decoded),
+            );
+          }
+          break;
+
+        default:
+          destination = ProblemAnalysisScreen(
+            caseData: caseData,
+            maxReachedStep: 1,
+          );
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => destination,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka pembelajaran: $e'),
+        ),
+      );
+    }
   }
 
   // ============================================================
@@ -191,7 +322,7 @@ class HomeScreen extends StatelessWidget {
             // TOTAL CASE
             // ====================================================
 
-            const int totalCases = 5;
+            const int totalCases = 10;
 
             final double progress =
                 (completedCases / totalCases)
@@ -431,14 +562,17 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(height: 18),
 
                           PrimaryButton(
-                            text: 'Lanjutkan',
-                            icon: Icons.arrow_forward,
-                            onPressed: () {
-                              // Nanti disambungkan ke
-                              // halaman Case 01 sesuai
-                              // currentStep.
-                            },
-                          ),
+                          text: 'Lanjutkan',
+                          icon: Icons.arrow_forward,
+                          onPressed: () {
+                            _continueLearning(
+                              context: context,
+                              userId: userId,
+                              caseId: currentCase,
+                              currentStep: currentStep,
+                            );
+                          },
+                        ),
                         ],
                       ),
                     ),

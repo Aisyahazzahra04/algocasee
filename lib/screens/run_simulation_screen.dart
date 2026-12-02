@@ -711,7 +711,7 @@ class _RunSimulationScreenState extends State<RunSimulationScreen> {
       tanggalSelesai: DateTime.now().toIso8601String(),
     );
 
-    if (nextCaseNumber <= 5) {
+    if (nextCaseNumber <= 10) {
       await database.saveProgress(
         userId: user.id!,
         caseId: nextCaseNumber.toString().padLeft(2, '0'),
@@ -838,7 +838,7 @@ class _RunSimulationScreenState extends State<RunSimulationScreen> {
         builder: (_) => CaseCompletionScreen(
           completedCaseNumber: currentCaseNumber,
           nextCaseNumber:
-              currentCaseNumber < 5 ? currentCaseNumber + 1 : null,
+              currentCaseNumber < 10 ? currentCaseNumber + 1 : null,
         ),
       ),
     );

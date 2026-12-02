@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../main.dart';
@@ -6,6 +7,7 @@ import 'logic_builder_screen.dart';
 import 'app_shell.dart';
 import 'problem_analysis_screen.dart';
 import 'information_identification_screen.dart';
+import '../services/database_service.dart';
 
 class InputOutputRulesScreen extends StatefulWidget {
   final CaseModel caseData;
@@ -28,6 +30,70 @@ class _InputOutputRulesScreenState
   int? selectedOutput;
 
   final Set<int> selectedRules = {};
+  String get currentCaseId =>
+      widget.caseData.id.replaceFirst('case_', '');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedAnswer();
+  }
+
+  Future<void> _loadSavedAnswer() async {
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final saved = await DatabaseService.instance.getAnswer(
+        userId: userId,
+        caseId: currentCaseId,
+        stepId: 'input_output_rules',
+      );
+
+      if (saved == null) return;
+
+      final data = jsonDecode(saved) as Map<String, dynamic>;
+
+      if (!mounted) return;
+
+      setState(() {
+        selectedInput = (data['selectedInput'] as num?)?.toInt();
+        selectedOutput = (data['selectedOutput'] as num?)?.toInt();
+
+        selectedRules
+          ..clear()
+          ..addAll(
+            (data['selectedRules'] as List<dynamic>? ?? [])
+                .whereType<num>()
+                .map((item) => item.toInt()),
+          );
+      });
+    } catch (e) {
+      debugPrint('Gagal membaca jawaban Tahap 3: $e');
+    }
+  }
+
+  Future<void> _saveCurrentAnswer() async {
+    final user = await DatabaseService.instance.getUser();
+    final userId = user?.id;
+
+    if (userId == null) return;
+
+    final answerData = {
+      'selectedInput': selectedInput,
+      'selectedOutput': selectedOutput,
+      'selectedRules': selectedRules.toList(),
+    };
+
+    await DatabaseService.instance.saveAnswer(
+      userId: userId,
+      caseId: currentCaseId,
+      stepId: 'input_output_rules',
+      answer: jsonEncode(answerData),
+    );
+  }
 
   // ============================================================
   // FEEDBACK INPUT
@@ -67,6 +133,50 @@ class _InputOutputRulesScreenState
 
     return selectedRules.length == correctIndexes.length &&
         selectedRules.containsAll(correctIndexes);
+  }
+
+    Future<void> continueToNext() async {
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final currentProgress =
+          await DatabaseService.instance.getProgress(
+        userId: userId,
+        caseId: currentCaseId,
+      );
+
+      await DatabaseService.instance.saveProgress(
+        userId: userId,
+        caseId: currentCaseId,
+        status: currentProgress?['status']?.toString() ?? 'Available',
+        currentStep: '4',
+      );
+
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LogicBuilderScreen(
+            caseData: widget.caseData,
+            maxReachedStep: widget.maxReachedStep < 4
+                ? 4
+                : widget.maxReachedStep,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan progres: $e'),
+        ),
+      );
+    }
   }
 
   Widget _buildProgress() {
@@ -338,11 +448,13 @@ class _InputOutputRulesScreenState
                           text: data.inputOptions[index],
                           selected:
                               selectedInput == index,
-                          onTap: () {
-                            setState(() {
-                              selectedInput = index;
-                            });
-                          },
+                          onTap: () async {
+                          setState(() {
+                            selectedInput = index;
+                          });
+
+                          await _saveCurrentAnswer();
+                        },
                         );
                       },
                     ),
@@ -394,10 +506,12 @@ class _InputOutputRulesScreenState
                           text: data.outputOptions[index],
                           selected:
                               selectedOutput == index,
-                          onTap: () {
+                          onTap: () async {
                             setState(() {
                               selectedOutput = index;
                             });
+
+                            await _saveCurrentAnswer();
                           },
                         );
                       },
@@ -453,7 +567,7 @@ class _InputOutputRulesScreenState
                           text:
                               data.rules.options[index].text,
                           selected: selected,
-                          onTap: () {
+                          onTap: () async {
                             setState(() {
                               if (selected) {
                                 selectedRules.remove(index);
@@ -461,6 +575,8 @@ class _InputOutputRulesScreenState
                                 selectedRules.add(index);
                               }
                             });
+
+                            await _saveCurrentAnswer();
                           },
                         );
                       },
@@ -523,46 +639,27 @@ class _InputOutputRulesScreenState
                         Expanded(
                           child: SizedBox(
                             height: 50,
-                            child: ElevatedButton( 
-                            onPressed: inputCorrect &&
-                                    outputCorrect &&
-                                    rulesCorrect
-                                ? () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => LogicBuilderScreen(
-                                          caseData: widget.caseData,
-                                          maxReachedStep:
-                                              widget.maxReachedStep < 4
-                                                  ? 4
-                                                  : widget.maxReachedStep,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                : null,                              style:
-                                  ElevatedButton.styleFrom(
+                            child: ElevatedButton(
+                              onPressed: inputCorrect &&
+                                      outputCorrect &&
+                                      rulesCorrect
+                                  ? continueToNext
+                                  : null,
+                              style: ElevatedButton.styleFrom(
                                 backgroundColor: navy,
-                                disabledBackgroundColor:
-                                    borderGrey,
-                                foregroundColor:
-                                    Colors.white,
-                                disabledForegroundColor:
-                                    textGrey,
+                                disabledBackgroundColor: borderGrey,
+                                foregroundColor: Colors.white,
+                                disabledForegroundColor: textGrey,
                                 elevation: 0,
-                                shape:
-                                    RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
                               child: const Text(
                                 'NEXT',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight:
-                                      FontWeight.w800,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),

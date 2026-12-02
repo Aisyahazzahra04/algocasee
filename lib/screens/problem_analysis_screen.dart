@@ -105,20 +105,52 @@ class _ProblemAnalysisScreenState
     await _saveCurrentAnswer();
     }
 
-  void continueToNext() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            InformationIdentificationScreen(
-          caseData: widget.caseData,
-          maxReachedStep:
-              widget.maxReachedStep < 2
-                  ? 2
-                  : widget.maxReachedStep,
+    Future<void> continueToNext() async {
+    try {
+      // Ambil data pengguna
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      // Ambil progres case saat ini
+      final currentProgress =
+          await DatabaseService.instance.getProgress(
+        userId: userId,
+        caseId: currentCaseId,
+      );
+
+      // Simpan progres ke tahap 2
+      await DatabaseService.instance.saveProgress(
+        userId: userId,
+        caseId: currentCaseId,
+        status: currentProgress?['status']?.toString() ?? 'Available',
+        currentStep: '2',
+      );
+
+      if (!mounted) return;
+
+      // Buka Information Identification
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InformationIdentificationScreen(
+            caseData: widget.caseData,
+            maxReachedStep: widget.maxReachedStep < 2
+                ? 2
+                : widget.maxReachedStep,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan progres: $e'),
+        ),
+      );
+    }
   }
 
   // ==================================================

@@ -279,6 +279,51 @@ class DatabaseService {
     return result.first;
   }
   
+  // ============================================================
+  // GET CURRENT ACTIVE CASE PROGRESS
+  // ============================================================
+
+  Future<Map<String, dynamic>> getCurrentProgress(
+    int userId,
+  ) async {
+    final db = await database;
+
+    final result = await db.query(
+      'user_progress',
+      where: 'id_user = ?',
+      whereArgs: [userId],
+    );
+
+    // Ubah data progress menjadi map berdasarkan ID case.
+    final Map<String, Map<String, dynamic>> progressMap = {};
+
+    for (final row in result) {
+      final caseId = row['id_case'].toString();
+      progressMap[caseId] = row;
+    }
+
+    // Cari case pertama yang belum selesai.
+    for (int i = 1; i <= 10; i++) {
+      final caseId = i.toString().padLeft(2, '0');
+
+      final progress = progressMap[caseId];
+
+      if (progress == null) {
+        return {
+          'id_case': caseId,
+          'status': 'Available',
+          'current_step': '1',
+        };
+      }
+
+      if (progress['status'] != 'Completed') {
+        return progress;
+      }
+    }
+
+    // Jika seluruh case sudah selesai.
+    return progressMap['10']!;
+  }
 
   // ============================================================
   // GET COMPLETED CASE COUNT
@@ -374,4 +419,27 @@ class DatabaseService {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
+
+      // ============================================================
+      // GET ALGORITHM
+      // ============================================================
+
+      Future<String?> getAlgorithm({
+        required int userId,
+        required String caseId,
+      }) async {
+        final db = await database;
+
+        final result = await db.query(
+          'user_algorithm',
+          columns: ['struktur_algoritma'],
+          where: 'id_user = ? AND id_case = ?',
+          whereArgs: [userId, caseId],
+          limit: 1,
+        );
+
+        if (result.isEmpty) return null;
+
+        return result.first['struktur_algoritma'] as String?;
+      }
 }

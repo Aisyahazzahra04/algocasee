@@ -124,19 +124,48 @@ class _InformationIdentificationScreenState
     await _saveCurrentAnswer();
   }
 
-  void continueToNext() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => InputOutputRulesScreen(
-        caseData: widget.caseData,
-        maxReachedStep:
-            widget.maxReachedStep < 3
+  Future<void> continueToNext() async {
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final currentProgress =
+          await DatabaseService.instance.getProgress(
+        userId: userId,
+        caseId: currentCaseId,
+      );
+
+      await DatabaseService.instance.saveProgress(
+        userId: userId,
+        caseId: currentCaseId,
+        status: currentProgress?['status']?.toString() ?? 'Available',
+        currentStep: '3',
+      );
+
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InputOutputRulesScreen(
+            caseData: widget.caseData,
+            maxReachedStep: widget.maxReachedStep < 3
                 ? 3
                 : widget.maxReachedStep,
-      ),
-      ),
-    );
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan progres: $e'),
+        ),
+      );
+    }
   }
 
   Widget _buildProgress() {
