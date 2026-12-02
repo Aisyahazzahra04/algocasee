@@ -110,7 +110,7 @@ class _RunSimulationScreenState extends State<RunSimulationScreen> {
           _progressLine(),
           _ProgressNumber(number: '3', enabled: true, onTap: () => _openStep(3)),
           _progressLine(),
-          const _ProgressNumber(number: '4', enabled: true),
+          _ProgressNumber( number: '4', enabled: true, onTap: () => _openStep(4),),
           _progressLine(),
           const _ProgressNumber(number: '5', active: true, enabled: false),
         ],
@@ -130,6 +130,12 @@ class _RunSimulationScreenState extends State<RunSimulationScreen> {
         break;
       case 2:
         screen = InformationIdentificationScreen(
+          caseData: widget.caseData,
+          maxReachedStep: 5,
+        );
+        break;
+      case 4:
+        screen = LogicBuilderScreen(
           caseData: widget.caseData,
           maxReachedStep: 5,
         );

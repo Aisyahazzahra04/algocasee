@@ -8,6 +8,8 @@ import '../logic/logic_checker.dart';
 import 'problem_analysis_screen.dart';
 import 'information_identification_screen.dart';
 import 'input_output_rules_screen.dart';
+import 'dart:convert';
+import '../services/database_service.dart';
 
 enum _LogicType {
   declare,
@@ -51,12 +53,147 @@ class _LogicBuilderScreenState extends State<LogicBuilderScreen> {
   final List<_FlowNode> _nodes = [];
   bool _isSaved = false;
   bool _isEditing = true;
+    String get currentCaseId =>
+      widget.caseData.id.replaceFirst('case_', '');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedLogic();
+  }
+
+  Future<void> _loadSavedLogic() async {
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final saved = await DatabaseService.instance.getAlgorithm(
+        userId: userId,
+        caseId: currentCaseId,
+      );
+
+      if (saved == null || saved.isEmpty) return;
+
+      final decoded = jsonDecode(saved);
+
+      if (decoded is! List) return;
+
+      final instructions = decoded
+          .whereType<String>()
+          .toList();
+
+      final restoredNodes = _parseUserLogic(instructions);
+
+      if (!mounted) return;
+
+      setState(() {
+        _nodes
+          ..clear()
+          ..addAll(restoredNodes);
+
+        _isSaved = true;
+        _isEditing = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat algoritma: $e');
+    }
+  }
+
+    List<_FlowNode> _parseUserLogic(List<String> logic) {
+    final instructions = logic
+        .where((item) => item != 'START' && item != 'END')
+        .toList();
+
+    int index = 0;
+
+    List<_FlowNode> parseNodes() {
+      final nodes = <_FlowNode>[];
+
+      while (index < instructions.length) {
+        final instruction = instructions[index];
+
+        if (instruction == 'FALSE:' ||
+            instruction == 'END_DECISION') {
+          break;
+        }
+
+        if (instruction == 'TRUE:') {
+          index++;
+          continue;
+        }
+
+        if (instruction.startsWith('DECISION ')) {
+          final condition = instruction.substring(9);
+          index++;
+
+          final trueBranch = parseNodes();
+
+          if (index < instructions.length &&
+              instructions[index] == 'FALSE:') {
+            index++;
+          }
+
+          final falseBranch = parseNodes();
+
+          if (index < instructions.length &&
+              instructions[index] == 'END_DECISION') {
+            index++;
+          }
+
+          nodes.add(
+            _FlowNode(
+              type: _LogicType.decision,
+              text: condition,
+              trueBranch: trueBranch,
+              falseBranch: falseBranch,
+            ),
+          );
+
+          continue;
+        }
+
+        _LogicType? type;
+        String? text;
+
+        if (instruction.startsWith('DECLARE ')) {
+          type = _LogicType.declare;
+          text = instruction.substring(8);
+        } else if (instruction.startsWith('INPUT ')) {
+          type = _LogicType.input;
+          text = instruction.substring(6);
+        } else if (instruction.startsWith('OUTPUT ')) {
+          type = _LogicType.output;
+          text = instruction.substring(7);
+        } else if (instruction.startsWith('PROCESS ')) {
+          type = _LogicType.process;
+          text = instruction.substring(8);
+        }
+
+        index++;
+
+        if (type != null && text != null) {
+          nodes.add(
+            _FlowNode(
+              type: type,
+              text: text,
+            ),
+          );
+        }
+      }
+
+      return nodes;
+    }
+
+    return parseNodes();
+  }
 
   // ============================================================
   // SAVE LOGIC
   // ============================================================
 
-    void _saveLogic() {
+    Future<void> _saveLogic() async {
     if (_nodes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -66,10 +203,41 @@ class _LogicBuilderScreenState extends State<LogicBuilderScreen> {
       return;
     }
 
-    setState(() {
-      _isSaved = true;
-      _isEditing = false;
-    });
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final algorithm = jsonEncode(_getUserLogic());
+
+      await DatabaseService.instance.saveAlgorithm(
+        userId: userId,
+        caseId: currentCaseId,
+        algorithm: algorithm,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSaved = true;
+        _isEditing = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Algoritma berhasil disimpan.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan algoritma: $e'),
+        ),
+      );
+    }
   }
 
   // Pemeriksaan
@@ -124,16 +292,54 @@ class _LogicBuilderScreenState extends State<LogicBuilderScreen> {
       return;
     }
 
-    // Jika semua benar, lanjut ke Run Simulation
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RunSimulationScreen(
-          caseData: widget.caseData,
-          userLogic: _getUserLogic(),
+    // Jika semua benar, simpan algoritma dan progres
+    try {
+      final user = await DatabaseService.instance.getUser();
+      final userId = user?.id;
+
+      if (userId == null) return;
+
+      final algorithm = jsonEncode(_getUserLogic());
+
+      await DatabaseService.instance.saveAlgorithm(
+        userId: userId,
+        caseId: currentCaseId,
+        algorithm: algorithm,
+      );
+
+      final currentProgress =
+          await DatabaseService.instance.getProgress(
+        userId: userId,
+        caseId: currentCaseId,
+      );
+
+      await DatabaseService.instance.saveProgress(
+        userId: userId,
+        caseId: currentCaseId,
+        status: currentProgress?['status']?.toString() ?? 'Available',
+        currentStep: '5',
+      );
+
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RunSimulationScreen(
+            caseData: widget.caseData,
+            userLogic: _getUserLogic(),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan algoritma atau progres: $e'),
+        ),
+      );
+    }
   }
   
   //overlay
@@ -291,6 +497,7 @@ class _LogicBuilderScreenState extends State<LogicBuilderScreen> {
     List<_FlowNode> branch,
     _LogicType type,
   ) async {
+    if (!_isEditing) return;
     final text = await _showNodeDialog(type);
 
     if (!mounted || text == null || text.trim().isEmpty) {
@@ -713,17 +920,18 @@ class _LogicBuilderScreenState extends State<LogicBuilderScreen> {
           onDelete: onDelete,
         );
       case _LogicType.decision:
-        return _DecisionNode(
-          text: node.text,
-          trueBranch: node.trueBranch,
-          falseBranch: node.falseBranch,
-          onTap: _isEditing ? onTap : () {},
-          onDelete: onDelete,
-          onAddBranchNode: _addBranchNode,
-          onEditNode: _editNode,
-          onDeleteBranchNode: _deleteBranchNode,
-          onChanged: _markUnsaved,
-        );
+      return _DecisionNode(
+        text: node.text,
+        trueBranch: node.trueBranch,
+        falseBranch: node.falseBranch,
+        isEditing: _isEditing,
+        onTap: _isEditing ? onTap : () {},
+        onDelete: onDelete,
+        onAddBranchNode: _addBranchNode,
+        onEditNode: _editNode,
+        onDeleteBranchNode: _deleteBranchNode,
+        onChanged: _markUnsaved,
+      );
     }
   }
 
@@ -1094,11 +1302,41 @@ Widget _buildBottomButtons() {
         child: SizedBox(
           height: 48,
           child: OutlinedButton(
-            onPressed: () {
-              setState(() {
-                _nodes.clear();
-                _isSaved = false;
-              });
+            onPressed: () async {
+              try {
+                final user = await DatabaseService.instance.getUser();
+                final userId = user?.id;
+
+                if (userId == null) return;
+
+                // Hapus algoritma yang tersimpan di SQLite.
+                await DatabaseService.instance.deleteAlgorithm(
+                  userId: userId,
+                  caseId: currentCaseId,
+                );
+
+                if (!mounted) return;
+
+                setState(() {
+                  _nodes.clear();
+                  _isSaved = false;
+                  _isEditing = true;
+                });
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Algoritma berhasil direset.'),
+                  ),
+                );
+              } catch (e) {
+                if (!mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Gagal mereset algoritma: $e'),
+                  ),
+                );
+              }
             },
             style: OutlinedButton.styleFrom(
               foregroundColor: navy,
@@ -1365,286 +1603,302 @@ class _ParallelogramNode extends StatelessWidget {
   }
 }
 
-// ============================================================
-// DECISION NODE
-// ============================================================
-
-class _DecisionNode extends StatelessWidget {
-  final String text;
-  final List<_FlowNode> trueBranch;
-  final List<_FlowNode> falseBranch;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
-  final Future<void> Function(List<_FlowNode> branch, _LogicType type) onAddBranchNode;
-  final Future<void> Function(_FlowNode node) onEditNode;
-  final void Function(List<_FlowNode> branch, _FlowNode node) onDeleteBranchNode;
-  final VoidCallback onChanged;
-
-  const _DecisionNode({
-    required this.text,
-    required this.trueBranch,
-    required this.falseBranch,
-    required this.onTap,
-    required this.onDelete,
-    required this.onAddBranchNode,
-    required this.onEditNode,
-    required this.onDeleteBranchNode,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: onTap,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.rotate(
-                angle: 0.785398,
-                child: Container(
-                  width: 105,
-                  height: 105,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7D5D5),
-                    border: Border.all(color: navy, width: 1),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x10000000),
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 135,
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: textDark,
-                    height: 1.25,
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 5,
-                top: 4,
-                child: _DeleteButton(onTap: onDelete),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        _buildBranches(context),
-      ],
-    );
-  }
-
   // ============================================================
-  // BRANCHES
+  // DECISION NODE
   // ============================================================
+  class _DecisionNode extends StatelessWidget {
+    final String text;
+    final List<_FlowNode> trueBranch;
+    final List<_FlowNode> falseBranch;
+    final bool isEditing;
+    final VoidCallback onTap;
+    final VoidCallback onDelete;
+    final Future<void> Function(List<_FlowNode> branch, _LogicType type)
+        onAddBranchNode;
+    final Future<void> Function(_FlowNode node) onEditNode;
+    final void Function(List<_FlowNode> branch, _FlowNode node)
+        onDeleteBranchNode;
+    final VoidCallback onChanged;
 
-  Widget _buildBranches(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _BranchColumn(
-            label: 'FALSE',
-            labelAlignment: Alignment.centerLeft,
-            nodes: falseBranch,
-            onAdd: () => _showBranchAddMenu(context, falseBranch),
-            onEdit: onEditNode,
-            onDelete: (node) {
-              onDeleteBranchNode(falseBranch, node);
-              onChanged();
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _BranchColumn(
-            label: 'TRUE',
-            labelAlignment: Alignment.centerRight,
-            nodes: trueBranch,
-            onAdd: () => _showBranchAddMenu(context, trueBranch),
-            onEdit: onEditNode,
-            onDelete: (node) {
-              onDeleteBranchNode(trueBranch, node);
-              onChanged();
-            },
-          ),
-        ),
-      ],
-    );
-  }
+    const _DecisionNode({
+      required this.text,
+      required this.trueBranch,
+      required this.falseBranch,
+      required this.isEditing,
+      required this.onTap,
+      required this.onDelete,
+      required this.onAddBranchNode,
+      required this.onEditNode,
+      required this.onDeleteBranchNode,
+      required this.onChanged,
+    });
 
-  // ============================================================
-  // BRANCH ADD MENU
-  // ============================================================
-
-  void _showBranchAddMenu(BuildContext context, List<_FlowNode> branch) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+    @override
+    Widget build(BuildContext context) {
+      return Column(
+        children: [
+          GestureDetector(
+            onTap: isEditing ? onTap : null,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                const Text(
-                  'TAMBAH KE CABANG',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: navy,
+                Transform.rotate(
+                  angle: 0.785398,
+                  child: Container(
+                    width: 105,
+                    height: 105,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7D5D5),
+                      border: Border.all(color: navy, width: 1),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x10000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _SmallTypeButton(
-                      text: 'INPUT',
-                      onTap: () {
-                        Navigator.pop(context);
-                        onAddBranchNode(branch, _LogicType.input);
-                      },
+                SizedBox(
+                  width: 135,
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: textDark,
+                      height: 1.25,
                     ),
-                    _SmallTypeButton(
-                      text: 'OUTPUT',
-                      onTap: () {
-                        Navigator.pop(context);
-                        onAddBranchNode(branch, _LogicType.output);
-                      },
-                    ),
-                    _SmallTypeButton(
-                      text: 'PROCESS',
-                      onTap: () {
-                        Navigator.pop(context);
-                        onAddBranchNode(branch, _LogicType.process);
-                      },
-                    ),
-                  ],
+                  ),
                 ),
+                if (isEditing)
+                  Positioned(
+                    right: 5,
+                    top: 4,
+                    child: _DeleteButton(onTap: onDelete),
+                  ),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-}
+          const SizedBox(height: 12),
+          _buildBranches(context),
+        ],
+      );
+    }
 
-// ============================================================
-// BRANCH COLUMN
-// ============================================================
-
-class _BranchColumn extends StatelessWidget {
-  final String label;
-  final Alignment labelAlignment;
-  final List<_FlowNode> nodes;
-  final VoidCallback onAdd;
-  final Future<void> Function(_FlowNode node) onEdit;
-  final ValueChanged<_FlowNode> onDelete;
-
-  const _BranchColumn({
-    required this.label,
-    required this.labelAlignment,
-    required this.nodes,
-    required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Align(
-          alignment: labelAlignment,
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.w800,
-              color: navy,
+    Widget _buildBranches(BuildContext context) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _BranchColumn(
+              label: 'FALSE',
+              labelAlignment: Alignment.centerLeft,
+              nodes: falseBranch,
+              isEditing: isEditing,
+              onAdd: () => _showBranchAddMenu(context, falseBranch),
+              onEdit: onEditNode,
+              onDelete: (node) {
+                if (!isEditing) return;
+                onDeleteBranchNode(falseBranch, node);
+                onChanged();
+              },
             ),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _BranchColumn(
+              label: 'TRUE',
+              labelAlignment: Alignment.centerRight,
+              nodes: trueBranch,
+              isEditing: isEditing,
+              onAdd: () => _showBranchAddMenu(context, trueBranch),
+              onEdit: onEditNode,
+              onDelete: (node) {
+                if (!isEditing) return;
+                onDeleteBranchNode(trueBranch, node);
+                onChanged();
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    void _showBranchAddMenu(
+      BuildContext context,
+      List<_FlowNode> branch,
+    ) {
+      if (!isEditing) return;
+
+      showModalBottomSheet(
+        context: context,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
-        const SizedBox(height: 5),
-        _BranchArrow(onTap: onAdd),
-        if (nodes.isEmpty)
-          GestureDetector(
-            onTap: onAdd,
-            child: Container(
+        builder: (context) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'TAMBAH KE CABANG',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: navy,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _SmallTypeButton(
+                        text: 'INPUT',
+                        onTap: () {
+                          Navigator.pop(context);
+                          onAddBranchNode(branch, _LogicType.input);
+                        },
+                      ),
+                      _SmallTypeButton(
+                        text: 'OUTPUT',
+                        onTap: () {
+                          Navigator.pop(context);
+                          onAddBranchNode(branch, _LogicType.output);
+                        },
+                      ),
+                      _SmallTypeButton(
+                        text: 'PROCESS',
+                        onTap: () {
+                          Navigator.pop(context);
+                          onAddBranchNode(branch, _LogicType.process);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
+  }
+
+  // ============================================================
+  // BRANCH COLUMN
+  // ============================================================
+  class _BranchColumn extends StatelessWidget {
+    final String label;
+    final Alignment labelAlignment;
+    final List<_FlowNode> nodes;
+    final bool isEditing;
+    final VoidCallback onAdd;
+    final Future<void> Function(_FlowNode node) onEdit;
+    final ValueChanged<_FlowNode> onDelete;
+
+    const _BranchColumn({
+      required this.label,
+      required this.labelAlignment,
+      required this.nodes,
+      required this.isEditing,
+      required this.onAdd,
+      required this.onEdit,
+      required this.onDelete,
+    });
+
+    @override
+    Widget build(BuildContext context) {
+      return Column(
+        children: [
+          Align(
+            alignment: labelAlignment,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 8,
+                fontWeight: FontWeight.w800,
+                color: navy,
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          if (isEditing) _BranchArrow(onTap: onAdd),
+          if (nodes.isEmpty)
+            Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              padding: const EdgeInsets.symmetric(
+                vertical: 12,
+                horizontal: 8,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border.all(color: borderGrey),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text(
-                'Tekan panah untuk menambah',
+              child: Text(
+                isEditing
+                    ? 'Tekan panah untuk menambah'
+                    : 'Tidak ada instruksi',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 8, color: textGrey),
-              ),
-            ),
-          )
-        else
-          ...nodes.map(
-            (node) => Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: _buildBranchNode(node),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildBranchNode(_FlowNode node) {
-    return GestureDetector(
-      onTap: () => onEdit(node),
-      child: Stack(
-        children: [
-          _MiniFlowNode(node: node),
-          Positioned(
-            right: 1,
-            top: 1,
-            child: GestureDetector(
-              onTap: () => onDelete(node),
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox(
-                width: 19,
-                height: 19,
-                child: Center(
-                  child: Icon(Icons.close_rounded, size: 12, color: textGrey),
+                style: const TextStyle(
+                  fontSize: 8,
+                  color: textGrey,
                 ),
               ),
+            )
+          else
+            ...nodes.map(
+              (node) => Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: _buildBranchNode(node),
+              ),
             ),
-          ),
         ],
-      ),
-    );
+      );
+    }
+
+    Widget _buildBranchNode(_FlowNode node) {
+      return GestureDetector(
+        onTap: isEditing ? () => onEdit(node) : null,
+        child: Stack(
+          children: [
+            _MiniFlowNode(node: node),
+            if (isEditing)
+              Positioned(
+                right: 1,
+                top: 1,
+                child: GestureDetector(
+                  onTap: () => onDelete(node),
+                  behavior: HitTestBehavior.opaque,
+                  child: const SizedBox(
+                    width: 19,
+                    height: 19,
+                    child: Center(
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 12,
+                        color: textGrey,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
   }
-}
 
 // ============================================================
 // MINI FLOW NODE
-// ============================================================
+// ===========================================================
 
 class _MiniFlowNode extends StatelessWidget {
   final _FlowNode node;

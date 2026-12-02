@@ -442,4 +442,21 @@ class DatabaseService {
 
         return result.first['struktur_algoritma'] as String?;
       }
+
+      // ============================================================
+      // DELETE ALGORITHM
+      // ============================================================
+
+      Future<void> deleteAlgorithm({
+        required int userId,
+        required String caseId,
+      }) async {
+        final db = await database;
+
+        await db.delete(
+          'user_algorithm',
+          where: 'id_user = ? AND id_case = ?',
+          whereArgs: [userId, caseId],
+        );
+      }
 }
