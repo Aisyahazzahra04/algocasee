@@ -48,6 +48,27 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+    Future<Map<String, Map<String, dynamic>>> getCasesProgress(
+    int userId,
+  ) async {
+    final progressMap = <String, Map<String, dynamic>>{};
+
+    for (int i = 1; i <= 3; i++) {
+      final caseId = i.toString().padLeft(2, '0');
+
+      final progress = await DatabaseService.instance.getProgress(
+        userId: userId,
+        caseId: caseId,
+      );
+
+      if (progress != null) {
+        progressMap[caseId] = progress;
+      }
+    }
+
+    return progressMap;
+  }
+
     Future<CaseModel> _loadCase(String caseId) {
     switch (caseId) {
       case '01':
@@ -175,19 +196,24 @@ class HomeScreen extends StatelessWidget {
   // NAMA CASE
   // ============================================================
 
-  String getCaseName(String caseId) {
+    String getCaseName(String caseId) {
     switch (caseId) {
       case '01':
         return 'Penataan Taman Sekolah';
-
       case '02':
-        return 'Diskon Belanja';
-
+        return 'Menghitung Sisa Uang Jajan';
       case '03':
-        return 'Tarif Listrik';
-
+        return 'Menata Buku di Rak Perpustakaan';
+      case '04':
+        return 'Belanja Perlengkapan Sekolah';
+      case '05':
+        return 'Menghitung Keliling Taman';
+      case '08':
+        return 'Menghitung Biaya Parkir Kendaraan';
+      case '09':
+        return 'Menentukan Biaya Pembelian Tiket';
       default:
-        return 'Penataan Taman Sekolah';
+        return 'Case $caseId';
     }
   }
 
@@ -199,15 +225,20 @@ class HomeScreen extends StatelessWidget {
     switch (caseId) {
       case '01':
         return 'Tentukan informasi dan aturan yang diperlukan untuk menata taman sekolah.';
-
       case '02':
-        return 'Tentukan harga setelah mendapatkan diskon.';
-
+        return 'Hitung sisa uang jajan setelah digunakan untuk membeli sesuatu.';
       case '03':
-        return 'Hitung biaya penggunaan listrik.';
-
+        return 'Tentukan cara menata buku di rak perpustakaan.';
+      case '04':
+        return 'Hitung biaya pembelian perlengkapan sekolah.';
+      case '05':
+        return 'Tentukan keliling taman berdasarkan panjang dan lebarnya.';
+      case '08':
+        return 'Tentukan biaya parkir berdasarkan lama waktu kendaraan.';
+      case '09':
+        return 'Tentukan harga tiket berdasarkan jenis hari.';
       default:
-        return 'Tentukan informasi dan aturan yang diperlukan untuk menata taman sekolah.';
+        return 'Selesaikan case dengan memahami masalah dan menyusun logika.';
     }
   }
 
@@ -257,6 +288,7 @@ class HomeScreen extends StatelessWidget {
           future: Future.wait([
             getProgress(userId),
             getCompletedCases(userId),
+            getCasesProgress(userId),
           ]),
 
           builder: (context, dataSnapshot) {
@@ -296,8 +328,21 @@ class HomeScreen extends StatelessWidget {
                 dataSnapshot.data![0]
                     as Map<String, dynamic>?;
 
-            final completedCases =
-                dataSnapshot.data![1] as int;
+            final completedCases = dataSnapshot.data![1] as int;
+            final casesProgress =
+              dataSnapshot.data![2] as Map<String, Map<String, dynamic>>;
+              final case01Progress = casesProgress['01'];
+              final case02Progress = casesProgress['02'];
+              final case03Progress = casesProgress['03'];
+
+              final bool case01Completed =
+                  case01Progress?['status'] == 'Completed';
+
+              final bool case02Completed =
+                  case02Progress?['status'] == 'Completed';
+
+              final bool case03Completed =
+                  case03Progress?['status'] == 'Completed';
 
             // ====================================================
             // DEFAULT PROGRESS
@@ -627,16 +672,16 @@ class HomeScreen extends StatelessWidget {
                     // CASE 01
                     // ==================================================
 
-                    const SmallCaseCard(
-                      number: '01',
-                      title:
-                          'Penataan Taman Sekolah',
-                      description:
-                          'Tentukan kebutuhan penataan taman.',
-                      status: 'Available',
-                      color: blue,
-                      icon: Icons.arrow_forward,
-                    ),
+                    SmallCaseCard(
+                    number: '01',
+                    title: 'Penataan Taman Sekolah',
+                    description: 'Tentukan kebutuhan penataan taman.',
+                    status: case01Completed ? 'Completed' : 'Available',
+                    color: case01Completed ? success : blue,
+                    icon: case01Completed
+                        ? Icons.check_circle
+                        : Icons.arrow_forward,
+                  ),
 
                     const SizedBox(height: 10),
 
@@ -644,32 +689,53 @@ class HomeScreen extends StatelessWidget {
                     // CASE 02
                     // ==================================================
 
-                    const SmallCaseCard(
-                      number: '02',
-                      title: 'Diskon Belanja',
-                      description:
-                          'Tentukan harga setelah diskon.',
-                      status: 'Locked',
-                      color: textGrey,
-                      icon: Icons.lock_outline,
-                    ),
+                    SmallCaseCard(
+                    number: '02',
+                    title: 'Menghitung Sisa Uang Jajan',
+                    description: 'Hitung sisa uang jajan.',
+                    status: case02Completed
+                        ? 'Completed'
+                        : case01Completed
+                            ? 'Available'
+                            : 'Locked',
+                    color: case02Completed
+                        ? success
+                        : case01Completed
+                            ? blue
+                            : textGrey,
+                    icon: case02Completed
+                        ? Icons.check_circle
+                        : case01Completed
+                            ? Icons.arrow_forward
+                            : Icons.lock_outline,
+                  ),
 
                     const SizedBox(height: 10),
-
 
                     // ==================================================
                     // CASE 03
                     // ==================================================
 
-                    const SmallCaseCard(
-                      number: '03',
-                      title: 'Tarif Listrik',
-                      description:
-                          'Hitung biaya penggunaan listrik.',
-                      status: 'Locked',
-                      color: textGrey,
-                      icon: Icons.lock_outline,
-                    ),
+                    SmallCaseCard(
+                    number: '03',
+                    title: 'Menata Buku di Rak Perpustakaan',
+                    description: 'Tentukan cara menata buku.',
+                    status: case03Completed
+                        ? 'Completed'
+                        : case02Completed
+                            ? 'Available'
+                            : 'Locked',
+                    color: case03Completed
+                        ? success
+                        : case02Completed
+                            ? blue
+                            : textGrey,
+                    icon: case03Completed
+                        ? Icons.check_circle
+                        : case02Completed
+                            ? Icons.arrow_forward
+                            : Icons.lock_outline,
+                  ),
                   ],
                 ),
               ),

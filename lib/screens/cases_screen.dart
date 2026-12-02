@@ -4,9 +4,79 @@ import '../main.dart';
 import '../models/case_model.dart';
 import '../services/case_service.dart';
 import 'case_briefing_screen.dart';
+import '../services/database_service.dart';
 
-class CasesScreen extends StatelessWidget {
+class CasesScreen extends StatefulWidget {
   const CasesScreen({super.key});
+
+    @override
+    State<CasesScreen> createState() => _CasesScreenState();
+  }
+
+  class _CasesScreenState extends State<CasesScreen> {
+
+  // MEMBACA PROGRESS DARI DATABASE
+  Future<Map<String, Map<String, dynamic>>> _loadCaseProgress() async {
+    final database = DatabaseService.instance;
+    final user = await database.getUser();
+
+    if (user == null || user.id == null) {
+      throw Exception('Data pengguna tidak ditemukan.');
+    }
+
+    final progressMap = <String, Map<String, dynamic>>{};
+
+    for (int i = 1; i <= 10; i++) {
+      final caseId = i.toString().padLeft(2, '0');
+
+      final progress = await database.getProgress(
+        userId: user.id!,
+        caseId: caseId,
+      );
+
+      if (progress != null) {
+        progressMap[caseId] = progress;
+      }
+    }
+
+    return progressMap;
+  }
+
+  // MEMBACA DATA CASE DAN PROGRESS
+  Future<Map<String, dynamic>> _loadCasesAndProgress() async {
+    final cases = await Future.wait([
+      CaseService.loadCase01(),
+      CaseService.loadCase02(),
+      CaseService.loadCase03(),
+      CaseService.loadCase04(),
+      CaseService.loadCase05(),
+      CaseService.loadCase06(),
+      CaseService.loadCase07(),
+      CaseService.loadCase08(),
+      CaseService.loadCase09(),
+      CaseService.loadCase10(),
+    ]);
+
+    final progress = await _loadCaseProgress();
+
+    return {
+      'cases': cases,
+      'progress': progress,
+    };
+  }
+
+      String _getCaseStatus(
+      String caseId,
+      Map<String, Map<String, dynamic>> progressMap,
+    ) {
+      final progress = progressMap[caseId];
+
+      if (progress == null) {
+        return caseId == '01' ? 'AVAILABLE' : 'LOCKED';
+      }
+
+      return progress['status'].toString().toUpperCase();
+    }
 
   @override
   Widget build(BuildContext context) {
@@ -49,31 +119,43 @@ class CasesScreen extends StatelessWidget {
             const SizedBox(height: 14),
 
             // PROGRESS CASE
-            const Text(
-              '0 of 10 Cases Completed',
-              style: TextStyle(
-                fontSize: 10,
-                color: textGrey,
-              ),
-            ),
+            FutureBuilder<Map<String, dynamic>>(
+            future: _loadCasesAndProgress(),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) {
+                return const Text(
+                  'Memuat progress...',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: textGrey,
+                  ),
+                );
+              }
 
-            const SizedBox(height: 8),
+              final progressMap =
+                  snapshot.data!['progress'] as Map<String, Map<String, dynamic>>;
+
+              final completedCount = progressMap.values
+                  .where(
+                    (progress) =>
+                        progress['status'].toString().toUpperCase() == 'COMPLETED',
+                  )
+                  .length;
+
+              return Text(
+                '$completedCount of 10 Cases Completed',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: textGrey,
+                ),
+              );
+            },
+          ),
 
             // DAFTAR CASE
             Expanded(
-              child: FutureBuilder<List<CaseModel>>(
-                future: Future.wait([
-                  CaseService.loadCase01(),
-                  CaseService.loadCase02(),
-                  CaseService.loadCase03(),
-                  CaseService.loadCase04(),
-                  CaseService.loadCase05(),
-                  CaseService.loadCase06(),
-                  CaseService.loadCase07(),
-                  CaseService.loadCase08(),
-                  CaseService.loadCase09(),
-                  CaseService.loadCase10(),
-                ]),
+              child: FutureBuilder<Map<String, dynamic>>(
+              future: _loadCasesAndProgress(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(
@@ -105,16 +187,32 @@ class CasesScreen extends StatelessWidget {
                     );
                   }
 
-                  final case01 = snapshot.data![0];
-                  final case02 = snapshot.data![1];
-                  final case03 = snapshot.data![2];
-                  final case04 = snapshot.data![3];
-                  final case05 = snapshot.data![4];
-                  final case06 = snapshot.data![5];
-                  final case07 = snapshot.data![6];
-                  final case08 = snapshot.data![7];
-                  final case09 = snapshot.data![8];
-                  final case10 = snapshot.data![9];
+                  final cases = snapshot.data!['cases'] as List<CaseModel>;
+                  final progressMap =
+                      snapshot.data!['progress'] as Map<String, Map<String, dynamic>>;
+
+                  final case01 = cases[0];
+                  final case02 = cases[1];
+                  final case03 = cases[2];
+                  final case04 = cases[3];
+                  final case05 = cases[4];
+                  final case06 = cases[5];
+                  final case07 = cases[6];
+                  final case08 = cases[7];
+                  final case09 = cases[8];
+                  final case10 = cases[9];
+
+                  final status01 = _getCaseStatus('01', progressMap);
+                  final status02 = _getCaseStatus('02', progressMap);
+                  final status03 = _getCaseStatus('03', progressMap);
+                  final status04 = _getCaseStatus('04', progressMap);
+                  final status05 = _getCaseStatus('05', progressMap);
+                  final status06 = _getCaseStatus('06', progressMap);
+                  final status07 = _getCaseStatus('07', progressMap);
+                  final status08 = _getCaseStatus('08', progressMap);
+                  final status09 = _getCaseStatus('09', progressMap);
+                  final status10 = _getCaseStatus('10', progressMap);
+
                   return ListView(
                       padding: const EdgeInsets.only(
                         top: 0,
@@ -126,8 +224,8 @@ class CasesScreen extends StatelessWidget {
                         number: '01',
                         title: case01.title,
                         difficulty: case01.difficulty,
-                        status: 'AVAILABLE',
-                        locked: false,
+                        status: status01,
+                        locked: status01 == 'LOCKED',
                         imagePath: 'assets/images/foto_case01.jpg',
                       accentColor: const Color(0xFF22A06B),
                         onTap: () {
@@ -144,8 +242,8 @@ class CasesScreen extends StatelessWidget {
                         number: '02',
                         title: case02.title,
                         difficulty: case02.difficulty,
-                        status: 'AVAILABLE',
-                        locked: false,
+                        status: status02,
+                        locked: status02 == 'LOCKED',
                         accentColor: const Color(0xFFE5A323),
                         imagePath: 'assets/images/foto_case02.jpg',
                         onTap: () {
@@ -162,8 +260,8 @@ class CasesScreen extends StatelessWidget {
                       number: '03',
                       title: case03.title,
                       difficulty: case03.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      status: status03,
+                      locked: status03 == 'LOCKED',
                       accentColor: const Color(0xFF8966C9),
                       imagePath: 'assets/images/foto_case03.jpg',
                       onTap: () {
@@ -183,8 +281,8 @@ class CasesScreen extends StatelessWidget {
                       number: '04',
                       title: case04.title,
                       difficulty: case04.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      status: status04,
+                      locked: status04 == 'LOCKED',
                       accentColor: const Color(0xFF2585C5),
                       imagePath: 'assets/images/foto_case04.jpg',
                       onTap: () {
@@ -203,8 +301,8 @@ class CasesScreen extends StatelessWidget {
                         number: '05',
                         title: case05.title,
                         difficulty: case05.difficulty,
-                        status: 'AVAILABLE',
-                        locked: false,
+                        status: status05,
+                        locked: status05 == 'LOCKED',
                         accentColor: const Color(0xFF14B8A6),
                         imagePath: 'assets/images/foto_case05.jpg',
                         onTap: () {
@@ -223,8 +321,8 @@ class CasesScreen extends StatelessWidget {
                         number: '06',
                         title: case06.title,
                         difficulty: case06.difficulty,
-                        status: 'AVAILABLE',
-                        locked: false,
+                        status: status06,
+                        locked: status06 == 'LOCKED',
                         accentColor: const Color(0xFF8966C9),
                         imagePath: 'assets/images/foto_case06.png',
                         onTap: () {
@@ -243,8 +341,8 @@ class CasesScreen extends StatelessWidget {
                       number: '07',
                       title: case07.title,
                       difficulty: case07.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      status: status07,
+                      locked: status07 == 'LOCKED',
                       accentColor: const Color(0xFFB8874A),
                       imagePath: 'assets/images/foto_case07.jpg',
                       onTap: () {
@@ -262,9 +360,9 @@ class CasesScreen extends StatelessWidget {
                     CaseItem(
                       number: '08',
                       title: case08.title,
-                      difficulty: case07.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      difficulty: case08.difficulty,
+                      status: status08,
+                      locked: status08 == 'LOCKED',
                       accentColor: const Color(0xFF2585C5),
                       imagePath: 'assets/images/foto_case08.jpg',
                       onTap: () {
@@ -283,8 +381,8 @@ class CasesScreen extends StatelessWidget {
                       number: '09',
                       title: case09.title,
                       difficulty: case09.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      status: status09,
+                      locked: status09 == 'LOCKED',
                       accentColor: const Color(0xFF8966C9),
                       imagePath: 'assets/images/foto_case09.jpg',
                       onTap: () {
@@ -303,8 +401,8 @@ class CasesScreen extends StatelessWidget {
                       number: '10',
                       title: case10.title,
                       difficulty: case10.difficulty,
-                      status: 'AVAILABLE',
-                      locked: false,
+                      status: status10,
+                      locked: status10 == 'LOCKED',
                       accentColor: const Color(0xFF14A6A0),
                       imagePath: 'assets/images/foto_case10.jpg',
                       onTap: () {
