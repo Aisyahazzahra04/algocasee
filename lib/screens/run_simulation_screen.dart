@@ -8,6 +8,7 @@ import 'information_identification_screen.dart';
 import 'input_output_rules_screen.dart';
 import 'logic_builder_screen.dart';
 import 'app_shell.dart';
+import '../widgets/app_buttons.dart';
 import '../services/database_service.dart';
 import '../logic/logic_reader.dart';
 import '../logic/logic_executor.dart';
@@ -1039,113 +1040,145 @@ class CaseCompletionScreen extends StatelessWidget {
     final completedId = completedCaseNumber.toString().padLeft(2, '0');
     final nextId = nextCaseNumber?.toString().padLeft(2, '0');
 
+    const double pagePadding = 24;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.emoji_events_rounded,
-                  color: success,
-                  size: 75,
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'CASE COMPLETED!',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: navy,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Kamu berhasil menyelesaikan Case $completedId!',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: textGrey,
-                  ),
-                ),
-                const SizedBox(height: 30),
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: [
+          // BACKGROUND (sama dengan Home, Cases, dan Tutorial)
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/backgroundnav.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              color: Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
 
-                // CASE SELESAI
-                _statusCard(
-                  title: 'CASE $completedId',
-                  subtitle: 'Berhasil diselesaikan',
-                  status: 'COMPLETED',
-                  icon: Icons.check_circle_rounded,
-                  color: success,
-                  background: const Color(0xFFEAF8F0),
-                ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final minHeight = constraints.maxHeight > pagePadding * 2
+                    ? constraints.maxHeight - (pagePadding * 2)
+                    : 0.0;
 
-                if (nextId != null) ...[
-                  const SizedBox(height: 13),
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.all(pagePadding),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // IKON KEBERHASILAN
+                            Center(
+                              child: Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: success.withValues(alpha: .25),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.emoji_events_rounded,
+                                  color: success,
+                                  size: 40,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
 
-                  // CASE BERIKUTNYA
-                  _statusCard(
-                    title: 'CASE $nextId',
-                    subtitle: 'Case berikutnya sudah terbuka',
-                    status: 'UNLOCKED',
-                    icon: Icons.lock_open_rounded,
-                    color: const Color(0xFF2878D0),
-                    background: const Color(0xFFEAF2FF),
-                  ),
-                  const SizedBox(height: 30),
+                            // JUDUL DAN TEKS KEBERHASILAN
+                            const Text(
+                              'CASE COMPLETED!',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: navy,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Kamu berhasil menyelesaikan Case $completedId!',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                height: 1.5,
+                                color: textGrey,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _goToCases(context),
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('NEXT CASE'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: teal,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                            // CASE SELESAI
+                            _statusCard(
+                              title: 'CASE $completedId',
+                              subtitle: 'Berhasil diselesaikan',
+                              status: 'COMPLETED',
+                              icon: Icons.check_circle_rounded,
+                              color: success,
+                              background: const Color(0xFFEAF8F0),
+                            ),
+
+                            if (nextId != null) ...[
+                              const SizedBox(height: 10),
+
+                              // CASE BERIKUTNYA
+                              _statusCard(
+                                title: 'CASE $nextId',
+                                subtitle: 'Case berikutnya sudah terbuka',
+                                status: 'UNLOCKED',
+                                icon: Icons.lock_open_rounded,
+                                color: const Color(0xFF2878D0),
+                                background: const Color(0xFFEAF2FF),
+                              ),
+                              const SizedBox(height: 24),
+
+                              PrimaryButton(
+                                text: 'NEXT CASE',
+                                icon: Icons.arrow_forward_rounded,
+                                onPressed: () => _goToCases(context),
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 20),
+                              const Text(
+                                'Selamat! Kamu telah menyelesaikan seluruh '
+                                'Case di AlgoCase.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.5,
+                                  color: textGrey,
+                                ),
+                              ),
+                            ],
+
+                            const SizedBox(height: 10),
+                            SecondaryButton(
+                              text: 'BACK TO HOME',
+                              onPressed: () => _goToHome(context),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                ] else ...[
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Selamat! Kamu telah menyelesaikan seluruh Case di AlgoCase.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: textGrey,
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _goToHome(context),
-                    icon: const Icon(Icons.home_rounded),
-                    label: const Text('BACK TO HOME'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: navy,
-                      side: const BorderSide(color: borderGrey),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1160,45 +1193,67 @@ class CaseCompletionScreen extends StatelessWidget {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: color.withValues(alpha: .2)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 30),
+          // IKON
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: color, size: 22),
+          ),
           const SizedBox(width: 12),
+
+          // JUDUL DAN KETERANGAN
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: FontWeight.w900,
+                  style: const TextStyle(
+                    color: textDark,
+                    fontWeight: FontWeight.w800,
                     fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
                   style: const TextStyle(
                     color: textGrey,
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ],
             ),
           ),
-          Text(
-            status,
-            style: TextStyle(
-              color: color,
-              fontSize: 9,
-              fontWeight: FontWeight.w900,
+          const SizedBox(width: 8),
+
+          // STATUS
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              status,
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                letterSpacing: 0.3,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

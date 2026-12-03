@@ -547,8 +547,8 @@ class HomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 12),
                             Container(
-                              width: 49,
-                              height: 49,
+                              width: 60,
+                              height: 60,
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(16),
@@ -563,11 +563,12 @@ class HomeScreen extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              child: const Icon(
-                                Icons.extension_rounded,
-                                color: blue,
-                                size: 27,
-                              ),
+                              child: Image.asset(
+                              'assets/images/logo_algocase2.png',
+                              width: 50,
+                              height: 50,
+                              fit: BoxFit.contain,
+                            ),
                             ),
                           ],
                         ),
